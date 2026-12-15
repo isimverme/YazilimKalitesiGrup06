@@ -2,6 +2,22 @@ import 'package:flutter/foundation.dart';
 
 /// Otomatik widget ve entegrasyon testleri için sabit [ValueKey] tanımları.
 abstract final class AppKeys {
+  static const loginUsername = ValueKey('loginUsername');
+  static const loginPassword = ValueKey('loginPassword');
+  static const loginSubmit = ValueKey('loginSubmit');
+  static const movementType = ValueKey('movementType');
+  static const movementQuantity = ValueKey('movementQuantity');
+  static const movementNote = ValueKey('movementNote');
+  static const movementSubmit = ValueKey('movementSubmit');
+  static const masterDataName = ValueKey('masterDataName');
+  static const masterDataDescription = ValueKey('masterDataDescription');
+  static const masterDataPhone = ValueKey('masterDataPhone');
+  static const masterDataEmail = ValueKey('masterDataEmail');
+  static const reportStartDate = ValueKey('reportStartDate');
+  static const reportEndDate = ValueKey('reportEndDate');
+  static const reportType = ValueKey('reportType');
+  static const reportCategory = ValueKey('reportCategory');
+
   // Ürün listesi ve filtreleme
   static const ValueKey<String> productSearchField = ValueKey<String>(
     'productSearchField',

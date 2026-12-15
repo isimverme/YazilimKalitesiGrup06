@@ -8,10 +8,13 @@ import '../data/product_repository.dart';
 
 /// Ürün listesi, arama/filtreleme ve CRUD işlemlerinin durum yönetimi.
 class ProductProvider extends ChangeNotifier {
-  ProductProvider({ProductRepository? repository})
-    : _repository = repository ?? ProductRepository();
+  ProductProvider({
+    ProductRepository? repository,
+    this.canManageProducts = true,
+  }) : _repository = repository ?? ProductRepository();
 
   final ProductRepository _repository;
+  final bool canManageProducts;
 
   List<ProductModel> _products = <ProductModel>[];
   List<CategoryModel> _categories = <CategoryModel>[];
@@ -47,41 +50,38 @@ class ProductProvider extends ChangeNotifier {
 
   /// Kategorileri, tedarikçileri ve aktif ürünleri başlangıçta yükler.
   Future<void> initialize() async {
-    _setLoading(true);
     _errorMessage = null;
+    _setLoading(true);
     try {
-      final results = await Future.wait<Object>(<Future<Object>>[
-        _repository.getCategories(),
-        _repository.getSuppliers(),
-        _repository.getActiveProducts(
-          searchQuery: _searchQuery,
-          categoryId: _selectedCategoryId,
-          status: _selectedStockStatus,
-        ),
-      ]);
-      _categories = results[0] as List<CategoryModel>;
-      _suppliers = results[1] as List<SupplierModel>;
-      _products = results[2] as List<ProductModel>;
-    } catch (e) {
-      _errorMessage = _extractErrorMessage(e);
-    } finally {
+      await _readReferenceData();
+    } catch (error) {
+      _errorMessage = _extractErrorMessage(error);
       _setLoading(false);
+      return;
     }
+    await loadProducts();
   }
 
   /// Kategori ve tedarikçi referans listelerini yeniler.
   Future<void> loadReferenceData() async {
     try {
-      final results = await Future.wait<Object>(<Future<Object>>[
-        _repository.getCategories(),
-        _repository.getSuppliers(),
-      ]);
-      _categories = results[0] as List<CategoryModel>;
-      _suppliers = results[1] as List<SupplierModel>;
-      _safeNotifyListeners();
+      await _readReferenceData();
     } catch (e) {
       _errorMessage = _extractErrorMessage(e);
+    } finally {
       _safeNotifyListeners();
+    }
+  }
+
+  Future<void> _readReferenceData() async {
+    final (categories, suppliers) = await (
+      _repository.getCategories(),
+      _repository.getSuppliers(),
+    ).wait;
+    _categories = categories;
+    _suppliers = suppliers;
+    if (!_categories.any((category) => category.id == _selectedCategoryId)) {
+      _selectedCategoryId = null;
     }
   }
 
@@ -161,6 +161,7 @@ class ProductProvider extends ChangeNotifier {
   /// Yeni ürün ekler ve ardından listeyi otomatik yeniler.
   /// Hatalar form ekranı tarafından yerel olarak yakalanmak üzere yeniden fırlatılır.
   Future<int> addProduct(ProductModel product) async {
+    if (!canManageProducts) throw const PermissionException();
     final id = await _repository.insertProduct(product);
     await loadProducts(showLoading: false);
     return id;
@@ -172,6 +173,7 @@ class ProductProvider extends ChangeNotifier {
     ProductModel product, {
     bool preserveStock = false,
   }) async {
+    if (!canManageProducts) throw const PermissionException();
     await _repository.updateProduct(product, preserveStock: preserveStock);
     await loadProducts(showLoading: false);
   }
@@ -179,6 +181,7 @@ class ProductProvider extends ChangeNotifier {
   /// Ürünü siler (hareketi varsa soft-delete, yoksa hard-delete) ve listeyi yeniler.
   /// Hatalar detay ekranı tarafından yerel olarak yakalanmak üzere yeniden fırlatılır.
   Future<ProductDeleteResult> deleteProduct(int id) async {
+    if (!canManageProducts) throw const PermissionException();
     final result = await _repository.deleteProduct(id);
     await loadProducts(showLoading: false);
     return result;

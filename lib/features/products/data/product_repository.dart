@@ -42,10 +42,27 @@ class ProductRepository {
     String? searchQuery,
     int? categoryId,
     StockStatus? status,
+  }) => _getActiveProducts(
+    searchQuery: searchQuery,
+    categoryId: categoryId,
+    status: status,
+  );
+
+  Future<List<ProductModel>> getCriticalProducts() =>
+      _getActiveProducts(belowStockThreshold: true);
+
+  Future<List<ProductModel>> _getActiveProducts({
+    String? searchQuery,
+    int? categoryId,
+    StockStatus? status,
+    bool belowStockThreshold = false,
   }) async {
     final db = await _db;
 
     final whereClauses = <String>['p.is_deleted = 0'];
+    if (belowStockThreshold) {
+      whereClauses.add('p.current_stock <= p.min_stock_level');
+    }
     final whereArgs = <Object?>[];
 
     final trimmedQuery = searchQuery?.trim();
@@ -86,7 +103,8 @@ class ProductRepository {
       }
     }
 
-    final sql = '''
+    final sql =
+        '''
       SELECT
         p.*,
         c.name AS category_name,
@@ -136,14 +154,16 @@ class ProductRepository {
     final List<Object?> args;
 
     if (excludeProductId != null) {
-      query = '''
+      query =
+          '''
         SELECT COUNT(*) AS cnt
         FROM ${DatabaseHelper.tableProducts}
         WHERE UPPER(sku) = ? AND id != ?
       ''';
       args = <Object?>[normalizedSku, excludeProductId];
     } else {
-      query = '''
+      query =
+          '''
         SELECT COUNT(*) AS cnt
         FROM ${DatabaseHelper.tableProducts}
         WHERE UPPER(sku) = ?
@@ -305,10 +325,18 @@ class ProductRepository {
   }
 
   /// Ürün ekleme/düzenleme ve filtreleme için tüm kategorileri döndürür.
-  Future<List<CategoryModel>> getCategories() async {
+  Future<List<CategoryModel>> getCategories() => _getCategories();
+
+  Future<List<CategoryModel>> getReportCategories() =>
+      _getCategories(includeArchived: true);
+
+  Future<List<CategoryModel>> _getCategories({
+    bool includeArchived = false,
+  }) async {
     final db = await _db;
     final rows = await db.query(
       DatabaseHelper.tableCategories,
+      where: includeArchived ? null : 'is_deleted = 0',
       orderBy: 'name COLLATE NOCASE ASC',
     );
     return rows.map(CategoryModel.fromMap).toList();
@@ -319,6 +347,7 @@ class ProductRepository {
     final db = await _db;
     final rows = await db.query(
       DatabaseHelper.tableSuppliers,
+      where: 'is_deleted = 0',
       orderBy: 'name COLLATE NOCASE ASC',
     );
     return rows.map(SupplierModel.fromMap).toList();
@@ -340,7 +369,9 @@ class ProductRepository {
       throw const ValidationException('Birim fiyat en az 0.01 olmalıdır.');
     }
     if (product.unitPrice > AppValidators.unitPriceMax) {
-      throw const ValidationException('Birim fiyat en fazla 999999.99 olmalıdır.');
+      throw const ValidationException(
+        'Birim fiyat en fazla 999999.99 olmalıdır.',
+      );
     }
     final scaledPrice = product.unitPrice * 100;
     if ((scaledPrice - scaledPrice.roundToDouble()).abs() > 1e-6) {

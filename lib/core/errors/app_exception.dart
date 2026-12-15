@@ -33,6 +33,11 @@ class ValidationException extends AppException {
   const ValidationException(super.message) : super(code: 'VALIDATION_ERROR');
 }
 
+class PermissionException extends AppException {
+  const PermissionException()
+    : super('Bu işlem için yetkiniz yok.', code: 'PERMISSION_DENIED');
+}
+
 /// Veritabanı katmanında beklenmeyen bir işlem hatası oluştuğunda fırlatılır.
 class DatabaseOperationException extends AppException {
   const DatabaseOperationException(super.message) : super(code: 'DB_ERROR');

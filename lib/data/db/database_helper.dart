@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:sqflite/sqflite.dart' show databaseFactorySqflitePlugin;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Uygulama genelinde kullanılan Singleton SQLite veritabanı yöneticisi.
@@ -23,7 +25,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._internal();
 
   static const String databaseName = 'stok_takip.db';
-  static const int databaseVersion = 1;
+  static const int databaseVersion = 2;
 
   // Tablo adları
   static const String tableUsers = 'users';
@@ -64,6 +66,7 @@ class DatabaseHelper {
         singleInstance: false,
         onConfigure: _onConfigure,
         onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
       ),
     );
   }
@@ -101,20 +104,32 @@ class DatabaseHelper {
     }
 
     initDatabaseFactory();
+    final factory = _isFfiInitialized
+        ? databaseFactoryFfi
+        : databaseFactorySqflitePlugin;
 
     final String dbPath;
     if (_customPath != null) {
       dbPath = _customPath;
     } else {
-      final databasesPath = await getDatabasesPath();
-      dbPath = p.join(databasesPath, databaseName);
+      final databasesPath = await factory.getDatabasesPath();
+      final legacyPath = p.join(databasesPath, databaseName);
+      if (_isFfiInitialized && !await File(legacyPath).exists()) {
+        final support = await getApplicationSupportDirectory();
+        dbPath = p.join(support.path, databaseName);
+      } else {
+        dbPath = legacyPath;
+      }
     }
 
-    return openDatabase(
+    return factory.openDatabase(
       dbPath,
-      version: databaseVersion,
-      onConfigure: _onConfigure,
-      onCreate: _onCreate,
+      options: OpenDatabaseOptions(
+        version: databaseVersion,
+        onConfigure: _onConfigure,
+        onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
+      ),
     );
   }
 
@@ -139,7 +154,8 @@ class DatabaseHelper {
       CREATE TABLE $tableCategories (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL UNIQUE,
-        description TEXT
+        description TEXT,
+        is_deleted INTEGER NOT NULL DEFAULT 0
       )
     ''');
 
@@ -148,7 +164,8 @@ class DatabaseHelper {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
         phone TEXT,
-        email TEXT
+        email TEXT,
+        is_deleted INTEGER NOT NULL DEFAULT 0
       )
     ''');
 
@@ -204,6 +221,16 @@ class DatabaseHelper {
       CREATE INDEX IF NOT EXISTS idx_stock_movements_created_at
       ON $tableStockMovements (created_at)
     ''');
+  }
+
+  static Future<void> _onUpgrade(Database db, int oldVersion, int _) async {
+    if (oldVersion < 2) {
+      for (final table in [tableCategories, tableSuppliers]) {
+        await db.execute(
+          'ALTER TABLE $table ADD COLUMN is_deleted INTEGER NOT NULL DEFAULT 0',
+        );
+      }
+    }
   }
 
   /// Açık veritabanı bağlantısını kapatır.

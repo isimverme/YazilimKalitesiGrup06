@@ -23,11 +23,11 @@ Projeyi yerel ortamınızda derlemek ve çalıştırmak için aşağıdaki araç
 
 | Bileşen | Sürüm / Gereksinim |
 | :--- | :--- |
-| **Flutter SDK** | `3.47.7` (stable kanal) veya uyumlu güncel sürüm |
-| **Dart SDK** | `^3.13.5` |
+| **Flutter SDK** | `3.44.7` (stable kanal) veya uyumlu güncel sürüm |
+| **Dart SDK** | Flutter ile gelen `3.12.2` veya uyumlu `3.x` sürümü |
 | **Git** | Güncel sürüm |
 | **Windows Masaüstü Derleme** | Visual Studio 2022 (veya üstü) — **Desktop development with C++** iş yükü (CMake ve Windows SDK dahil) |
-| **Android Derleme** | Android Studio, Android SDK (API 34+), Android SDK Command-line Tools ve JDK 17 |
+| **Android Derleme** | Android Studio, Android SDK Platform 36, Android SDK Command-line Tools ve en az JDK 17 |
 
 Kurulum öncesi ortam sağlığını doğrulamak için:
 
@@ -39,12 +39,8 @@ flutter doctor -v
 
 ## 3. Kurulum Adımları
 
-1. Depoyu yerel makinenize klonlayın (mümkünse boşluk ve Türkçe karakter içermeyen bir dizin tercih edin, örn. `C:\dev\stok_takip`):
-
-   ```bash
-   git clone <REPO_URL> stok_takip
-   cd stok_takip
-   ```
+1. Teslim arşivini açın ve `kaynak_kod/` klasörüne geçin. Git üzerinden aldıysanız
+   `pubspec.yaml` dosyasının bulunduğu dizini kullanın.
 
 2. Bağımlılıkları yükleyin:
 
@@ -55,7 +51,7 @@ flutter doctor -v
 3. Statik analiz ve testleri çalıştırarak kurulumun sorunsuz olduğunu doğrulayın:
 
    ```bash
-   dart analyze
+   dart analyze --fatal-infos
    flutter test
    ```
 
@@ -72,7 +68,8 @@ flutter doctor -v
 - **Android (bağlı cihaz veya açık emülatör):**
 
   ```bash
-  flutter run
+  flutter devices
+  flutter run -d <android-cihaz-kimliği>
   ```
 
 - **Tüm Birim ve Widget Testleri:**
@@ -90,6 +87,16 @@ flutter doctor -v
   ```
 
 ---
+
+İlk giriş ve örnek veri adımları [kullanım kılavuzunda](docs/kullanim_kilavuzu.md),
+kabul ölçütleri [gereksinim listesinde](docs/gereksinim_listesi.md) yer alır.
+Kurulumdan sonra uygulama çevrimdışı çalışır. Bağımlılıkların ve derleme
+araçlarının ilk kurulumu için internet bağlantısı gerekir.
+
+Windows paketi için `flutter build windows --release` komutunu çalıştırın ve
+`build/windows/x64/runner/Release/` klasörünün tamamını dağıtın. Android için
+`flutter build apk --release` komutu, `build/app/outputs/flutter-apk/app-release.apk`
+dosyasını üretir.
 
 ## 5. Proje Klasör Yapısı ve 4 Kişilik Görev Özeti
 
@@ -134,6 +141,8 @@ lib/
 test/
 ├── validators_test.dart             # Sınır değer validatör birim testleri
 ├── product_repository_test.dart     # In-memory SQLite CRUD, SKU, soft/hard delete ve filtre testleri
+├── inventory_workflow_test.dart     # Yerel giriş, stok hareketleri, yetkiler, rapor ve geçiş testleri
+├── app_workflow_test.dart           # Girişten stok çıkışına kadar gerçek uygulama ekranları
 └── widget_test.dart                 # Ürün ekranları, rol görünürlüğü ve boş referans veri widget testleri
 ```
 

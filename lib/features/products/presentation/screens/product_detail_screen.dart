@@ -5,6 +5,9 @@ import '../../../../core/constants/app_keys.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/app_formatters.dart';
 import '../../../../data/models/product_model.dart';
+import '../../../auth_master_data/providers/auth_provider.dart';
+import '../../../stock_movements/presentation/movement_form_screen.dart';
+import '../../../stock_movements/presentation/movement_history_screen.dart';
 import '../../data/product_repository.dart';
 import '../../providers/product_provider.dart';
 import '../widgets/stock_status_badge.dart';
@@ -79,6 +82,24 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     if (updated == true && mounted) {
       await _loadProduct();
     }
+  }
+
+  Future<void> _openStockMovement(ProductModel product) async {
+    final user = context.read<AuthProvider>().user!;
+    final provider = context.read<ProductProvider>();
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => MovementFormScreen(product: product, user: user),
+      ),
+    );
+    if (saved != true || !mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Stok hareketi kaydedildi.')));
+    await Future.wait([
+      _loadProduct(),
+      provider.loadProducts(showLoading: false),
+    ]);
   }
 
   Future<void> _confirmAndDelete(ProductModel product) async {
@@ -214,12 +235,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
     final product = _product;
     if (product == null) {
-      return const Center(
-        child: Text('Ürün bulunamadı veya pasife alınmış.'),
-      );
+      return const Center(child: Text('Ürün bulunamadı veya pasife alınmış.'));
     }
 
     final theme = Theme.of(context);
+    final hasSession = context.read<AuthProvider?>()?.user != null;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Center(
@@ -303,6 +323,35 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   ),
                 ),
               ),
+              if (hasSession)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: _isDeleting
+                            ? null
+                            : () => _openStockMovement(product),
+                        icon: const Icon(Icons.swap_horiz),
+                        label: const Text('Stok işlemi'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => MovementHistoryScreen(
+                              productId: widget.productId,
+                              productName: product.name,
+                            ),
+                          ),
+                        ),
+                        icon: const Icon(Icons.history),
+                        label: const Text('Hareket geçmişi'),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
